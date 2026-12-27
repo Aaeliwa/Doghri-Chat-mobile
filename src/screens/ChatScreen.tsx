@@ -6,6 +6,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/theme';
 import { useToast } from '../components/Toast';
@@ -15,6 +16,7 @@ import { SideMenu } from '../components/SideMenu';
 import { ActionSheet, SheetAction } from '../components/ActionSheet';
 import { PresetsSheet } from '../components/PresetsSheet';
 import { listenPresets, Preset } from '../services/presets';
+import { pickCsvFiles, sendCsvFile } from '../services/files';
 import type { User } from '../data/users';
 import {
   currentUid, deleteMessage, editMessage, ensureAuth, listenToMessages, Message, sendMessage,
@@ -164,7 +166,7 @@ export function ChatScreen({ user, onLogout }: { user: User; onLogout: () => voi
       {
         text: 'Delete', style: 'destructive', onPress: async () => {
           try {
-            await deleteMessage(m.id);
+            await deleteMessage(m.id, m.file?.id);
             toast('Message deleted');
             setEditing((cur) => { if (cur?.id === m.id) { composer.current?.setText(''); return null; } return cur; });
           } catch (e) { toast('Delete failed: ' + ((e as Error).message || 'unknown error')); }
@@ -175,6 +177,14 @@ export function ChatScreen({ user, onLogout }: { user: User; onLogout: () => voi
 
   const openOptions = useCallback((m: Message, copy: () => void) => {
     const self = mine(m);
+    if (m.file) {
+      const name = m.file.name;
+      setSheet({ title: name, actions: [
+        { label: 'Copy File Name', icon: 'copy-outline', onPress: () => { Clipboard.setStringAsync(name).then(() => toast('File name copied')).catch(() => undefined); } },
+        ...(self ? [{ label: 'Delete File', icon: 'trash-outline', onPress: () => confirmDelete(m), danger: true } as SheetAction] : []),
+      ] });
+      return;
+    }
     const actions: SheetAction[] = self
       ? [
         { label: 'Edit Message', icon: 'create-outline', onPress: () => startEdit(m) },
@@ -187,7 +197,30 @@ export function ChatScreen({ user, onLogout }: { user: User; onLogout: () => voi
         { label: 'Share to WhatsApp', icon: 'logo-whatsapp', onPress: () => share(m) },
       ];
     setSheet({ title: 'Message options', actions });
-  }, [mine, startEdit, confirmDelete, share]);
+  }, [mine, startEdit, confirmDelete, share, toast]);
+
+  // ---- CSV attachments: several files at once, each sent as its own message
+  const [attaching, setAttaching] = useState(false);
+  const attach = useCallback(async () => {
+    setAttaching(true);
+    try {
+      const { files, skipped } = await pickCsvFiles();
+      const senderId = currentUid() ?? uid ?? String(user.id);
+      let sent = 0;
+      const failed: string[] = [];
+      for (const f of files) {
+        try { await sendCsvFile(f, senderId, user.name, currentUid()); sent++; }
+        catch (e) { failed.push(`${f.name}: ${(e as Error).message || 'send failed'}`); }
+      }
+      const notes = [...skipped, ...failed];
+      if (sent) toast(`${sent} file${sent === 1 ? '' : 's'} sent`);
+      if (notes.length) Alert.alert(sent ? 'Some files were not sent' : 'No files sent', notes.join('\n'));
+    } catch (e) {
+      toast('Could not open files: ' + ((e as Error).message || 'unknown error'));
+    } finally {
+      setAttaching(false);
+    }
+  }, [uid, user, toast]);
 
   const onSend = useCallback(async (text: string) => {
     setBusy(true);
@@ -285,7 +318,7 @@ export function ChatScreen({ user, onLogout }: { user: User; onLogout: () => voi
         )}
         <View style={{ paddingBottom: Math.max(insets.bottom, 8), backgroundColor: c.surface }}>
           <Composer ref={composer} editingText={editing ? editing.text : null} busy={busy} onSend={onSend} onCancelEdit={cancelEdit}
-            onPresets={() => setPresetsOpen(true)} />
+            onPresets={() => setPresetsOpen(true)} onAttach={attach} attaching={attaching} />
         </View>
       </KeyboardAvoidingView>
 
