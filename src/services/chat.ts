@@ -5,6 +5,7 @@ import {
   Timestamp, updateDoc, where, getDocs, limit, DocumentData,
 } from 'firebase/firestore';
 import { auth, db, COLLECTION_MESSAGES } from '../config/firebase';
+import { deleteChatFile, type ChatFileRef } from './files';
 
 export interface Message {
   id: string;
@@ -14,6 +15,7 @@ export interface Message {
   timestamp: number;      // ms
   isEdited: boolean;
   pending?: boolean;      // written locally, not yet confirmed by the server
+  file?: ChatFileRef;     // a CSV attachment (content kept in chatFiles)
 }
 
 const col = () => collection(db, COLLECTION_MESSAGES);
@@ -23,6 +25,13 @@ function toMillis(v: unknown): number {
   if (typeof v === 'number') return v;
   if (v && typeof (v as { toMillis?: () => number }).toMillis === 'function') return (v as { toMillis: () => number }).toMillis();
   return Date.now(); // a message just sent: the server time is not back yet
+}
+
+function toFile(v: unknown): ChatFileRef | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const o = v as Record<string, unknown>;
+  if (typeof o.id !== 'string' || !o.id) return undefined;
+  return { id: o.id, name: typeof o.name === 'string' && o.name ? o.name : 'file.csv', size: typeof o.size === 'number' ? o.size : 0, type: typeof o.type === 'string' ? o.type : 'csv' };
 }
 
 export function toMessage(id: string, d: DocumentData, pending = false): Message | null {
@@ -35,6 +44,7 @@ export function toMessage(id: string, d: DocumentData, pending = false): Message
     timestamp: toMillis(d.timestamp),
     isEdited: d.isEdited === true,
     pending,
+    file: toFile(d.file),
   };
 }
 
@@ -80,9 +90,10 @@ export async function editMessage(id: string, text: string): Promise<void> {
 }
 
 /** Removes the message for everyone; if the rules refuse a delete, marks it deleted instead. */
-export async function deleteMessage(id: string): Promise<void> {
+export async function deleteMessage(id: string, fileId?: string): Promise<void> {
   if (!id) throw new Error('Message ID is empty');
   const ref = doc(db, COLLECTION_MESSAGES, id);
+  if (fileId) await deleteChatFile(fileId).catch((e) => console.warn('[chat] file delete failed', e));
   try {
     await deleteDoc(ref);
   } catch (e) {

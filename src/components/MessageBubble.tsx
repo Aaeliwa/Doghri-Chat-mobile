@@ -6,6 +6,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { FormattedText } from './FormattedText';
+import { sizeLabel } from '../services/files';
 import { useTheme } from '../theme/theme';
 import type { Message } from '../services/chat';
 
@@ -83,12 +84,25 @@ function Bubble({ message, self, firstOfGroup, editing, copied, onCopied, onExpa
               {!self && firstOfGroup && (
                 <Text style={[s.sender, { color: c.sender }]} numberOfLines={1}>{message.senderName || 'Colleague'}</Text>
               )}
-              <FormattedText text={message.text} style={[s.text, { color: fg }]} codeBg={c.codeBg} />
+              {message.file ? (
+                <View style={[s.fileCard, { backgroundColor: self ? 'rgba(255,255,255,0.14)' : c.surfaceAlt }]} accessibilityLabel={`CSV file ${message.file.name}`}>
+                  <View style={[s.fileIcon, { backgroundColor: self ? 'rgba(255,255,255,0.22)' : '#1D7A46' }]}>
+                    <Ionicons name="document-text" size={22} color="#fff" />
+                    <Text style={s.fileExt}>CSV</Text>
+                  </View>
+                  <View style={{ flexShrink: 1 }}>
+                    <Text style={[s.fileName, { color: fg }]} numberOfLines={2}>{message.file.name}</Text>
+                    <Text style={[s.fileSub, { color: meta }]}>{message.file.size ? sizeLabel(message.file.size) + ' · ' : ''}Open in ZOHR LAB WEB tools</Text>
+                  </View>
+                </View>
+              ) : (
+                <FormattedText text={message.text} style={[s.text, { color: fg }]} codeBg={c.codeBg} />
+              )}
               <View style={s.footer}>
                 <View style={s.actions}>
-                  <IconBtn name="copy-outline" color={iconColor} label="Copy" onPress={copy} />
-                  <IconBtn name="logo-whatsapp" color={self ? c.bubbleSelfMeta : c.whatsapp} label="Share to WhatsApp" onPress={() => onShare(message)} />
-                  {self && <IconBtn name="create-outline" color={iconColor} label="Edit" onPress={() => onEdit(message)} />}
+                  {!message.file && <IconBtn name="copy-outline" color={iconColor} label="Copy" onPress={copy} />}
+                  {!message.file && <IconBtn name="logo-whatsapp" color={self ? c.bubbleSelfMeta : c.whatsapp} label="Share to WhatsApp" onPress={() => onShare(message)} />}
+                  {self && !message.file && <IconBtn name="create-outline" color={iconColor} label="Edit" onPress={() => onEdit(message)} />}
                   {self && <IconBtn name="trash-outline" color={self ? '#FECACA' : c.danger} label="Delete" onPress={() => onDelete(message)} />}
                 </View>
                 <View style={s.metaRow}>
@@ -117,6 +131,11 @@ function IconBtn({ name, color, label, onPress }: { name: keyof typeof Ionicons.
 export const MessageBubble = memo(Bubble);
 
 const s = StyleSheet.create({
+  fileCard: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, padding: 9, marginTop: 2, minWidth: 200 },
+  fileIcon: { width: 42, height: 48, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  fileExt: { color: '#fff', fontSize: 9, fontWeight: '800', marginTop: -1 },
+  fileName: { fontSize: 15, fontWeight: '700' },
+  fileSub: { fontSize: 12, marginTop: 2 },
   row: { paddingHorizontal: 12, marginTop: 3 },
   groupGap: { marginTop: 10 },
   rowSelf: { alignItems: 'flex-end' },

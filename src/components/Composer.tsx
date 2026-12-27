@@ -21,6 +21,8 @@ interface Props {
   onSend: (text: string) => void;
   onCancelEdit: () => void;
   onPresets: () => void;
+  onAttach: () => void;
+  attaching?: boolean;
 }
 
 const FORMATS: { f: Format; label: string; style: object; a11y: string }[] = [
@@ -30,7 +32,7 @@ const FORMATS: { f: Format; label: string; style: object; a11y: string }[] = [
   { f: 'mono', label: '</>', style: { fontFamily: MONO, fontSize: 13 }, a11y: 'Monospace' },
 ];
 
-export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ editingText, busy, onSend, onCancelEdit, onPresets }, ref) {
+export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ editingText, busy, onSend, onCancelEdit, onPresets, onAttach, attaching }, ref) {
   const { c } = useTheme();
   const input = useRef<TextInputInstance>(null);
   const [text, setText] = useState('');
@@ -119,6 +121,12 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ ed
           >
             {segs.map((sg, i) => <Text key={i} style={segmentStyle(sg, c.codeBg, c.textFaint)}>{sg.text}</Text>)}
           </TextInput>
+          {editingText === null && (
+            <Pressable onPress={onAttach} disabled={attaching} hitSlop={8} accessibilityRole="button" accessibilityLabel="Attach CSV files"
+              style={({ pressed }) => [s.attach, pressed && { opacity: 0.5 }]}>
+              {attaching ? <ActivityIndicator size="small" color={c.primary} /> : <Ionicons name="attach" size={24} color={c.textSoft} style={{ transform: [{ rotate: '45deg' }] }} />}
+            </Pressable>
+          )}
         </View>
         <Pressable
           onPress={send}
@@ -145,8 +153,9 @@ const s = StyleSheet.create({
   fmtBtn: { minWidth: 44, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   fmtText: { color: '#fff', fontSize: 16 },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  inputBox: { flex: 1, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' },
-  input: { fontSize: 16, lineHeight: 21, maxHeight: 140, paddingTop: 11, paddingBottom: 11 },
+  inputBox: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, paddingLeft: 14, paddingRight: 6, minHeight: 44 },
+  attach: { width: 34, height: 42, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1,  fontSize: 16, lineHeight: 21, maxHeight: 140, paddingTop: 11, paddingBottom: 11 },
   presetBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });
