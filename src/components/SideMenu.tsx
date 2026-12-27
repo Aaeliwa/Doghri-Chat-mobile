@@ -1,6 +1,6 @@
 // Right-side menu (the Kotlin navigation drawer): notifications, theme, log out.
-import React, { useEffect, useRef } from 'react';
-import { Animated, Image, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Animated, Image, Modal, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/theme';
@@ -18,6 +18,18 @@ export function SideMenu({ open, user, notificationsOn, onClose, onToggleNotific
   const panelW = Math.min(320, width * 0.82);
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(a, { toValue: open ? 1 : 0, duration: 220, useNativeDriver: true }).start(); }, [open, a]);
+  // Swipe the menu to the right to close it; it follows the finger.
+  const w = useRef(panelW); w.current = panelW;
+  const close = useRef(onClose); close.current = onClose;
+  const swipe = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_e, g) => g.dx > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+    onPanResponderMove: (_e, g) => a.setValue(Math.max(0, Math.min(1, 1 - g.dx / w.current))),
+    onPanResponderRelease: (_e, g) => {
+      if (g.dx > w.current * 0.3 || g.vx > 0.5) close.current();
+      else Animated.spring(a, { toValue: 1, useNativeDriver: true, bounciness: 0 }).start();
+    },
+    onPanResponderTerminate: () => Animated.spring(a, { toValue: 1, useNativeDriver: true, bounciness: 0 }).start(),
+  }), [a]);
   const initials = user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
   const Item = ({ icon, label, onPress, color }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; color?: string }) => (
@@ -29,10 +41,10 @@ export function SideMenu({ open, user, notificationsOn, onClose, onToggleNotific
 
   return (
     <Modal visible={open} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(2,6,23,0.45)', opacity: a }]}>
+      <Animated.View {...swipe.panHandlers} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(2,6,23,0.45)', opacity: a }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close menu" />
       </Animated.View>
-      <Animated.View style={[s.panel, { width: panelW, backgroundColor: c.surface, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16,
+      <Animated.View {...swipe.panHandlers} style={[s.panel, { width: panelW, backgroundColor: c.surface, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16,
         transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [panelW, 0] }) }] }]}>
         <View style={[s.header, { borderBottomColor: c.border }]}>
           <View style={[s.avatar, { backgroundColor: c.primary }]}><Text style={[s.avatarText, { color: c.onPrimary }]}>{initials}</Text></View>

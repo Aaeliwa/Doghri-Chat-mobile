@@ -2,7 +2,8 @@
 // side menu (notifications, theme, log out) and refresh.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, AppState, FlatList, Image, KeyboardAvoidingView, Linking, Pressable, Share, StyleSheet, Text, View,
+  ActivityIndicator, Alert, AppState, FlatList, Image, KeyboardAvoidingView, Linking, PanResponder, Pressable, Share, StyleSheet, Text, View,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,6 +46,18 @@ export function ChatScreen({ user, onLogout }: { user: User; onLogout: () => voi
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Message | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Swipe left from the right edge opens the menu, like the Kotlin app's drawer. The parent
+  // only takes the touch when it starts at the edge and moves sideways, so scrolling, taps
+  // and long-presses on messages are unchanged.
+  const { width: screenW } = useWindowDimensions();
+  const edge = useRef({ w: screenW });
+  edge.current.w = screenW;
+  const edgeSwipe = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_e, g) =>
+      g.x0 > edge.current.w - 32 && g.dx < -12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+    onPanResponderRelease: (_e, g) => { if (g.dx < -40 || g.vx < -0.4) setMenuOpen(true); },
+    onPanResponderTerminationRequest: () => false,
+  }), []);
   const [notifOn, setNotifOn] = useState(true);
   const [sheet, setSheet] = useState<{ title: string; actions: SheetAction[] } | null>(null);
   const [listenKey, setListenKey] = useState(0);
@@ -241,7 +254,7 @@ export function ChatScreen({ user, onLogout }: { user: User; onLogout: () => voi
         </Pressable>
       </View>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" {...edgeSwipe.panHandlers}>
         {loading ? (
           <View style={s.center}><ActivityIndicator color={c.primary} size="large" /><Text style={[s.centerText, { color: c.textSoft }]}>Loading messages…</Text></View>
         ) : count === 0 ? (
