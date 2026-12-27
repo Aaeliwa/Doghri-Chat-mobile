@@ -9,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../theme/theme';
 import { parse, toggleFormat, Format } from '../utils/format';
-import { segmentStyle, MONO } from './FormattedText';
+import { segmentStyle, MONO, TEXT_FONT } from './FormattedText';
 
 type Sel = { start: number; end: number };
 
@@ -113,7 +113,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ ed
             onChangeText={setText}
             onSelectionChange={onSelectionChange}
             selection={forcedSel}
-            style={[s.input, { color: c.text }]}
+            style={[TEXT_FONT, s.input, { color: c.text }]}
             textAlignVertical="center"
             accessibilityLabel="Message"
           >

@@ -3,6 +3,11 @@ import React from 'react';
 import { Platform, StyleProp, Text, TextStyle } from 'react-native';
 import { parse, Segment } from '../utils/format';
 
+// Some Android phones (OnePlus, OPPO, realme…) use a system font whose bold and italic are
+// wider than React Native measures, so a wrapped bold line pushes the last line out of the
+// bubble. Naming the font explicitly makes the measured and drawn text match.
+export const TEXT_FONT: TextStyle = Platform.OS === 'android' ? { fontFamily: 'Roboto' } : {};
+
 export const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
 
 export function segmentStyle(seg: Segment, codeBg: string, markerColor?: string): TextStyle {
@@ -20,7 +25,7 @@ export function FormattedText({ text, style, codeBg, selectable }: {
 }) {
   const segs = parse(text);
   return (
-    <Text style={style} selectable={selectable}>
+    <Text style={[TEXT_FONT, style]} selectable={selectable} textBreakStrategy="simple">
       {segs.map((s, i) => <Text key={i} style={segmentStyle(s, codeBg)}>{s.text}</Text>)}
     </Text>
   );
