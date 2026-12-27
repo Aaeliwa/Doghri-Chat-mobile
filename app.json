@@ -65,6 +65,12 @@
         }
       ],
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "ad1b21ab-8e62-49ed-ad17-b9c3f072c638"
+      }
+    },
+    "owner": "aaeliwa"
   }
 }
