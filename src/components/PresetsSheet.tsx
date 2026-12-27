@@ -1,5 +1,6 @@
 // Message presets: pick a template for a device, fill in the readings, check the preview,
-// then put it in the message box or send it.
+// then put it in the message box or send it. A custom text preset with no inputs goes straight
+// into the message box to edit by hand.
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView, Modal, Pressable, ScrollView, SectionList, StyleSheet, Text, TextInput, View,
@@ -8,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/theme';
 import { FormattedText } from './FormattedText';
-import { build, fieldKey, Preset } from '../services/presets';
+import { build, fieldKey, plainSummary, Preset } from '../services/presets';
 
 interface Props {
   visible: boolean;
@@ -32,12 +33,16 @@ export function PresetsSheet({ visible, presets, loaded, userName, onClose, onIn
   const sections = useMemo(() => {
     const q = search.trim().toLowerCase();
     const groups = new Map<string, Preset[]>();
-    presets.filter((p) => !q || `${p.title} ${p.group} ${p.fields.map((f) => f.name).join(' ')}`.toLowerCase().includes(q))
+    presets.filter((p) => !q || `${p.title} ${p.group} ${p.fields.map((f) => f.name).join(' ')} ${p.text}`.toLowerCase().includes(q))
       .forEach((p) => { if (!groups.has(p.group)) groups.set(p.group, []); groups.get(p.group)!.push(p); });
     return [...groups.entries()].map(([title, data]) => ({ title, data }));
   }, [presets, search]);
 
   const fields = picked ? picked.fields.map((f, i) => ({ key: fieldKey(f, i), label: f.name, number: f.type === 'number', unit: f.unit })) : [];
+  const choose = (p: Preset) => {
+    if (p.kind === 'text' && !p.fields.length) { onInsert(build(p, {}, userName)); onClose(); return; }
+    setPicked(p); setValues({});
+  };
   const result = picked ? build(picked, values, userName) : '';
   const missing = fields.filter((f) => !(values[f.key] ?? '').trim()).length;
 
@@ -83,15 +88,15 @@ export function PresetsSheet({ visible, presets, loaded, userName, onClose, onIn
                   keyboardShouldPersistTaps="handled"
                   renderSectionHeader={({ section }) => <Text style={[s.group, { color: c.textSoft }]}>{section.title}</Text>}
                   renderItem={({ item }) => (
-                    <Pressable onPress={() => { setPicked(item); setValues({}); }} accessibilityRole="button"
+                    <Pressable onPress={() => choose(item)} accessibilityRole="button"
                       style={({ pressed }) => [s.item, { backgroundColor: c.surface, borderColor: c.border }, pressed && { backgroundColor: c.surfaceAlt }]}>
                       <View style={{ flex: 1 }}>
                         <Text style={[s.itemTitle, { color: c.text }]} numberOfLines={1}>{item.title}</Text>
                         <Text style={[s.itemSub, { color: c.textFaint }]} numberOfLines={1}>
-                          {item.fields.map((f) => f.name).join(' · ')}
+                          {plainSummary(item)}
                         </Text>
                       </View>
-                      <Ionicons name="chevron-forward" size={18} color={c.textFaint} />
+                      <Ionicons name={item.kind === 'text' && !item.fields.length ? 'create-outline' : 'chevron-forward'} size={18} color={c.textFaint} />
                     </Pressable>
                   )}
                   contentContainerStyle={{ paddingBottom: 8 }}
