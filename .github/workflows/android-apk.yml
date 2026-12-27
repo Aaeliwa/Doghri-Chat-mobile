@@ -1,0 +1,90 @@
+# Builds the installable Android APK on GitHub's servers (instead of Expo's build service).
+# Run it from GitHub: Actions → "Android APK" → Run workflow, or from Termux:
+#   gh workflow run android-apk.yml -R Aaeliwa/Doghri-Chat-mobile
+# The APK is signed with the same key Expo used, so it installs over the app already on
+# the phones. That key lives in this repo's secrets:
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Without them the APK is signed with a throw-away key (the old app must be uninstalled first).
+name: Android APK
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('package-lock.json', 'app.json') }}
+          restore-keys: gradle-
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: '1'
+
+      - name: Build the release APK
+        working-directory: android
+        run: |
+          # retry once: Maven Central sometimes refuses a download for a moment
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace || { sleep 30; ./gradlew :app:assembleRelease --no-daemon --stacktrace; }
+        env:
+          NODE_ENV: production
+
+      - name: Sign with the app's key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          OUT="doghri-chat-$VERSION.apk"
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/app.keystore"
+            "$ANDROID_HOME/build-tools/$BT/apksigner" sign --ks "$RUNNER_TEMP/app.keystore" --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "$OUT" "$APK"
+            rm -f "$RUNNER_TEMP/app.keystore"
+          else
+            echo "::warning::No signing secrets: the APK is signed with a throw-away key. Uninstall the old app before installing it."
+            OUT="doghri-chat-$VERSION-unsigned-key.apk"
+            cp "$APK" "$OUT"
+          fi
+          "$ANDROID_HOME/build-tools/$BT/apksigner" verify --print-certs "$OUT" | head -3
+          echo "APK=$OUT" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: doghri-chat-apk
+          path: ${{ env.APK }}
+          retention-days: 14

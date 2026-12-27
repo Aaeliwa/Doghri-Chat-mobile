@@ -45,3 +45,6 @@ yarn-error.*
 google-services.json
 GoogleService-Info.plist
 /android
+*.jks
+credentials.json
+/credentials
