@@ -84,7 +84,7 @@ const s = StyleSheet.create({
   card: { borderRadius: 22, padding: 20, borderWidth: StyleSheet.hairlineWidth, shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 3 },
   label: { fontSize: 13, fontWeight: '700', marginBottom: 6 },
   field: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, height: 52 },
-  input: { flex: 1, fontSize: 16, height: '100%' },
+  input: { flex: 1, minWidth: 0, fontSize: 16, height: '100%' },
   error: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 10, marginTop: 14 },
   errorText: { fontSize: 14, flex: 1 },
   button: { marginTop: 20, height: 52, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
