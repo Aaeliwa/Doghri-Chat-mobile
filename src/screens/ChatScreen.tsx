@@ -2,7 +2,7 @@
 // side menu (notifications, theme, log out) and refresh.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, AppState, FlatList, Image, Keyboard, KeyboardAvoidingView, Linking, PanResponder, Platform, Pressable, Share, StyleSheet, Text, View,
+  ActivityIndicator, AppState, FlatList, Image, Keyboard, KeyboardAvoidingView, Linking, PanResponder, Platform, Pressable, Share, StyleSheet, Text, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
@@ -16,6 +16,7 @@ import { ActionSheet, SheetAction } from '../components/ActionSheet';
 import { PresetsSheet } from '../components/PresetsSheet';
 import { listenPresets, Preset } from '../services/presets';
 import { pickCsvFiles, sendCsvFile } from '../services/files';
+import { confirmDialog, noticeDialog } from '../utils/dialog';
 import type { User } from '../data/users';
 import {
   currentUid, deleteMessage, editMessage, ensureAuth, listenToMessages, Message, sendMessage,
@@ -153,6 +154,7 @@ export function ChatScreen({ user, onLogout }: { user: User; onLogout: () => voi
 
   // ---- actions
   const share = useCallback(async (m: Message) => {
+    if (Platform.OS === 'web') { window.open('https://wa.me/?text=' + encodeURIComponent(m.text), '_blank', 'noopener'); return; }
     const url = 'whatsapp://send?text=' + encodeURIComponent(m.text);
     try {
       if (await Linking.canOpenURL(url)) { await Linking.openURL(url); return; }
@@ -168,18 +170,13 @@ export function ChatScreen({ user, onLogout }: { user: User; onLogout: () => voi
   const cancelEdit = useCallback(() => { setEditing(null); composer.current?.setText(''); }, []);
 
   const confirmDelete = useCallback((m: Message) => {
-    Alert.alert('Delete message?', 'Are you sure you want to delete this message? It will be removed for all participants.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete', style: 'destructive', onPress: async () => {
-          try {
-            await deleteMessage(m.id, m.file?.id);
-            toast('Message deleted');
-            setEditing((cur) => { if (cur?.id === m.id) { composer.current?.setText(''); return null; } return cur; });
-          } catch (e) { toast('Delete failed: ' + ((e as Error).message || 'unknown error')); }
-        },
-      },
-    ]);
+    confirmDialog('Delete message?', 'Are you sure you want to delete this message? It will be removed for all participants.', 'Delete', async () => {
+      try {
+        await deleteMessage(m.id, m.file?.id);
+        toast('Message deleted');
+        setEditing((cur) => { if (cur?.id === m.id) { composer.current?.setText(''); return null; } return cur; });
+      } catch (e) { toast('Delete failed: ' + ((e as Error).message || 'unknown error')); }
+    });
   }, [toast]);
 
   const openOptions = useCallback((m: Message, copy: () => void) => {
@@ -221,7 +218,7 @@ export function ChatScreen({ user, onLogout }: { user: User; onLogout: () => voi
       }
       const notes = [...skipped, ...failed];
       if (sent) toast(`${sent} file${sent === 1 ? '' : 's'} sent`);
-      if (notes.length) Alert.alert(sent ? 'Some files were not sent' : 'No files sent', notes.join('\n'));
+      if (notes.length) noticeDialog(sent ? 'Some files were not sent' : 'No files sent', notes.join('\n'));
     } catch (e) {
       toast('Could not open files: ' + ((e as Error).message || 'unknown error'));
     } finally {
@@ -264,10 +261,7 @@ export function ChatScreen({ user, onLogout }: { user: User; onLogout: () => voi
 
   const confirmLogout = () => {
     setMenuOpen(false);
-    Alert.alert('Log Out', 'Are you sure you want to log out of Doghri Chat?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Log Out', style: 'destructive', onPress: onLogout },
-    ]);
+    confirmDialog('Log Out', 'Are you sure you want to log out of Doghri Chat?', 'Log Out', onLogout);
   };
 
   const count = messages.length;

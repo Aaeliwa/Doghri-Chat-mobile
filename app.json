@@ -39,7 +39,13 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single",
+      "name": "Doghri Chat",
+      "shortName": "Doghri Chat",
+      "themeColor": "#222222",
+      "backgroundColor": "#222222"
     },
     "plugins": [
       "expo-background-task",

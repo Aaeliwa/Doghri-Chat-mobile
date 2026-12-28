@@ -155,7 +155,7 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   inputBox: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, paddingLeft: 14, paddingRight: 6, minHeight: 44 },
   attach: { width: 34, height: 42, alignItems: 'center', justifyContent: 'center' },
-  input: { flex: 1,  fontSize: 16, lineHeight: 21, maxHeight: 140, paddingTop: 11, paddingBottom: 11 },
+  input: { flex: 1, minWidth: 0,  fontSize: 16, lineHeight: 21, maxHeight: 140, paddingTop: 11, paddingBottom: 11 },
   presetBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });
