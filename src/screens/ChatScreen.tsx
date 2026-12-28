@@ -2,8 +2,7 @@
 // side menu (notifications, theme, log out) and refresh.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, AppState, FlatList, Image, KeyboardAvoidingView, Linking, PanResponder, Pressable, Share, StyleSheet, Text, View,
-  useWindowDimensions,
+  ActivityIndicator, Alert, AppState, FlatList, Image, Keyboard, KeyboardAvoidingView, Linking, PanResponder, Platform, Pressable, Share, StyleSheet, Text, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
@@ -48,18 +47,26 @@ export function ChatScreen({ user, onLogout }: { user: User; onLogout: () => voi
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Message | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  // Swipe left from the right edge opens the menu, like the Kotlin app's drawer. The parent
-  // only takes the touch when it starts at the edge and moves sideways, so scrolling, taps
-  // and long-presses on messages are unchanged.
-  const { width: screenW } = useWindowDimensions();
-  const edge = useRef({ w: screenW });
-  edge.current.w = screenW;
+  // Swipe left from the right edge opens the menu, like the Kotlin app's drawer.
+  // A thin strip on the right edge, above the message list, owns the swipe. (Taking the
+  // touch from the list in the capture phase didn't work on Android: the native list keeps it.)
   const edgeSwipe = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponderCapture: (_e, g) =>
-      g.x0 > edge.current.w - 32 && g.dx < -12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
-    onPanResponderRelease: (_e, g) => { if (g.dx < -40 || g.vx < -0.4) setMenuOpen(true); },
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderRelease: (_e, g) => { if (g.dx < -30 || g.vx < -0.3) setMenuOpen(true); },
     onPanResponderTerminationRequest: () => false,
   }), []);
+  // Android draws the app behind the navigation buttons (edge-to-edge) and doesn't resize the
+  // window for the keyboard, so the space under the message box is set here: the keyboard's
+  // height while it is open, else the navigation bar's height.
+  const [kb, setKb] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const a = Keyboard.addListener('keyboardDidShow', (e) => setKb(e.endCoordinates.height));
+    const b = Keyboard.addListener('keyboardDidHide', () => setKb(0));
+    return () => { a.remove(); b.remove(); };
+  }, []);
+  const bottomPad = Platform.OS === 'android' ? (kb > 0 ? kb : insets.bottom + 6) : Math.max(insets.bottom, 8);
   const [notifOn, setNotifOn] = useState(true);
   const [sheet, setSheet] = useState<{ title: string; actions: SheetAction[] } | null>(null);
   const [listenKey, setListenKey] = useState(0);
@@ -287,7 +294,7 @@ export function ChatScreen({ user, onLogout }: { user: User; onLogout: () => voi
         </Pressable>
       </View>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" {...edgeSwipe.panHandlers}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} enabled={Platform.OS === 'ios'}>
         {loading ? (
           <View style={s.center}><ActivityIndicator color={c.primary} size="large" /><Text style={[s.centerText, { color: c.textSoft }]}>Loading messages…</Text></View>
         ) : count === 0 ? (
@@ -316,7 +323,8 @@ export function ChatScreen({ user, onLogout }: { user: User; onLogout: () => voi
             windowSize={11}
           />
         )}
-        <View style={{ paddingBottom: Math.max(insets.bottom, 8), backgroundColor: c.surface }}>
+        <View style={{ position: 'absolute', top: 0, right: 0, bottom: 90, width: 22 }} {...edgeSwipe.panHandlers} />
+        <View style={{ paddingBottom: bottomPad, backgroundColor: c.surface }}>
           <Composer ref={composer} editingText={editing ? editing.text : null} busy={busy} onSend={onSend} onCancelEdit={cancelEdit}
             onPresets={() => setPresetsOpen(true)} onAttach={attach} attaching={attaching} />
         </View>
